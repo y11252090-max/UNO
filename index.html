@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>UNO 網頁版 - 直接玩</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #2c3e50; color: white; text-align: center; margin: 0; }
+        #game-board { max-width: 800px; margin: 20px auto; padding: 20px; background: #34495e; border-radius: 15px; }
+        .card { display: inline-block; width: 60px; height: 90px; border: 2px solid white; border-radius: 8px; 
+                margin: 5px; line-height: 90px; font-weight: bold; cursor: pointer; position: relative; vertical-align: top; }
+        .card.red { background-color: #e74c3c; }
+        .card.blue { background-color: #3498db; }
+        .card.green { background-color: #2ecc71; }
+        .card.yellow { background-color: #f1c40f; }
+        .card.black { background-color: #222; }
+        .card:hover { transform: translateY(-10px); box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .ai-hand .card { background-color: #7f8c8d; cursor: default; }
+        #discard-pile { border: 4px solid #fff; margin: 20px; }
+        #status { font-size: 1.2em; margin: 15px; color: #f1c40f; }
+        .btn { padding: 10px 20px; font-size: 16px; cursor: pointer; background: #e67e22; border: none; color: white; border-radius: 5px; }
+        .btn:hover { background: #d35400; }
+    </style>
+</head>
+<body>
+
+<h1>UNO 迷你對戰</h1>
+<div id="game-board">
+    <div>
+        <h3>電腦的手牌</h3>
+        <div id="ai-hand" class="ai-hand"></div>
+    </div>
+
+    <hr>
+
+    <div>
+        <h3>牌堆 (中發)</h3>
+        <div id="discard-pile" class="card"></div>
+        <button class="btn" onclick="playerDraw()">抽一張牌</button>
+    </div>
+
+    <div id="status">遊戲準備中...</div>
+
+    <hr>
+
+    <div>
+        <h3>你的手牌</h3>
+        <div id="player-hand"></div>
+    </div>
+</div>
+
+<script>
+    const colors = ['red', 'blue', 'green', 'yellow'];
+    const values = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'Skip', '+2'];
+    let deck = [];
+    let playerHand = [];
+    let aiHand = [];
+    let discardCard = null;
+    let isPlayerTurn = true;
+
+    // 初始化牌堆
+    function initDeck() {
+        deck = [];
+        colors.forEach(c => {
+            values.forEach(v => {
+                deck.push({ color: c, value: v });
+                if (v !== '0') deck.push({ color: c, value: v });
+            });
+        });
+        deck.sort(() => Math.random() - 0.5);
+    }
+
+    // 發牌
+    function deal() {
+        playerHand = deck.splice(0, 7);
+        aiHand = deck.splice(0, 7);
+        discardCard = deck.pop();
+        updateUI();
+        setStatus("你的回合！請出一張顏色或數字相同的牌。");
+    }
+
+    // 更新畫面
+    function updateUI() {
+        const pHandDiv = document.getElementById('player-hand');
+        pHandDiv.innerHTML = '';
+        playerHand.forEach((card, i) => {
+            const div = document.createElement('div');
+            div.className = `card ${card.color}`;
+            div.innerText = card.value;
+            div.onclick = () => playCard(i);
+            pHandDiv.appendChild(div);
+        });
+
+        const aiHandDiv = document.getElementById('ai-hand');
+        aiHandDiv.innerHTML = '';
+        aiHand.forEach(() => {
+            const div = document.createElement('div');
+            div.className = `card`;
+            div.innerText = "?";
+            aiHandDiv.appendChild(div);
+        });
+
+        const discardDiv = document.getElementById('discard-pile');
+        discardDiv.className = `card ${discardCard.color}`;
+        discardDiv.innerText = discardCard.value;
+    }
+
+    function setStatus(msg) {
+        document.getElementById('status').innerText = msg;
+    }
+
+    // 玩家出牌
+    function playCard(index) {
+        if (!isPlayerTurn) return;
+        const card = playerHand[index];
+        if (card.color === discardCard.color || card.value === discardCard.value) {
+            discardCard = playerHand.splice(index, 1)[0];
+            updateUI();
+            checkWin();
+            if (isPlayerTurn) {
+                isPlayerTurn = false;
+                setStatus("電腦思考中...");
+                setTimeout(aiTurn, 1000);
+            }
+        } else {
+            alert("這張牌不能出！必須顏色或數字相同。");
+        }
+    }
+
+    // 玩家抽牌
+    function playerDraw() {
+        if (!isPlayerTurn) return;
+        playerHand.push(deck.pop());
+        isPlayerTurn = false;
+        updateUI();
+        setStatus("你抽了一張牌。電腦回合...");
+        setTimeout(aiTurn, 1000);
+    }
+
+    // 電腦回合邏輯
+    function aiTurn() {
+        let playIdx = aiHand.findIndex(c => c.color === discardCard.color || c.value === discardCard.value);
+        if (playIdx !== -1) {
+            discardCard = aiHand.splice(playIdx, 1)[0];
+            setStatus(`電腦出了 ${discardCard.color} ${discardCard.value}`);
+        } else {
+            aiHand.push(deck.pop());
+            setStatus("電腦沒牌可出，抽了一張牌。");
+        }
+        updateUI();
+        checkWin();
+        isPlayerTurn = true;
+        setTimeout(() => setStatus("輪到你了！"), 500);
+    }
+
+    function checkWin() {
+        if (playerHand.length === 0) {
+            alert("太棒了！你贏了！");
+            location.reload();
+        } else if (aiHand.length === 0) {
+            alert("電腦贏了！再接再厲。");
+            location.reload();
+        }
+    }
+
+    // 啟動遊戲
+    initDeck();
+    deal();
+
+</script>
+</body>
+</html>
